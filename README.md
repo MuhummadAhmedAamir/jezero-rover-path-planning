@@ -2,7 +2,7 @@
 
 This repository holds the terrain layer: the true map built from NASA elevation data, the coarse orbital map derived
 from it, and the interface search algorithms use to interact with them.
-Search algorithms are added on top of this interface and are not part of this layer.
+Search algorithms are added on top of this interface, in `planners/`.
 
 ## Structure
 
@@ -14,6 +14,12 @@ mars_map/
 data/
   JEZ_ctx_B_soc_008_DTM_MOLAtopography_DeltaGeoid_20m_Eqc_latTs0_lon0.tif   source elevation raster
 requirements.txt
+planners/
+  search.py        single-search algorithms
+  compare.py       run both on one start and goal
+  rover.py         rover simulation: global only, local only and hybrid
+  experiments.py   compare the strategies over random trials
+  gui.py           Tkinter viewer
 ```
 
 ## Data
@@ -80,3 +86,35 @@ directly with true-map costs.
 
 `World` adds `to_orbital(r, c)`, `to_true(R, C)`, `is_true_blocked(r, c)` and `summary()`.
 Coordinates are always `(row, col)`.
+
+## Search algorithms
+
+`planners/search.py` holds A*, Dijkstra, Greedy best-first and RTAA*. All four are in the viewer's
+Single search tab. Greedy best-first and RTAA* are not guaranteed to find the cheapest route.
+
+```
+python -m planners.compare              # orbital map
+python -m planners.compare --map true   # full-resolution map, hidden rocks ignored
+```
+
+## Rover strategies
+
+| Strategy    | Earth                                              | Rover                                   |
+| ----------- | -------------------------------------------------- | --------------------------------------- |
+| Global only | A* on the orbital map, then A* at 20 m for commands | Follows commands, calls when blocked    |
+| Local only  | Never contacted                                    | RTAA* towards the goal                  |
+| Hybrid      | A* on the orbital map for waypoints                | RTAA* between waypoints, calls if stuck |
+
+The rover senses blocked cells within `radius` cells. `memory` limits the items it stores
+(obstacles and learned estimates); `peak_memory` also counts the current search or command list.
+Earth has no memory limit. `total cost = path cost + penalty x contacts` (the first call counts).
+Path cost is measured on the true map. A drive fails if it gets stuck or passes its move limit.
+
+```
+In the viewer's Rover tab the rover can drive on either map. On the Orbital (200 m) map it drives on a
+200 m world with its own hidden rocks (sensor radius is then in 200 m cells). "Show searched cells" shades
+every cell the rover and Earth searched, early to late as in Single search (one colour per strategy in Compare all).
+
+python -m planners.gui
+python -m planners.experiments --trials 20     # prints a table and saves results.csv
+```
